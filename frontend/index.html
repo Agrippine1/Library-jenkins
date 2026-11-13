@@ -1,0 +1,229 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <div>
+            <h1>📚 Library Management System</h1>
+            <p>Manage books, members and borrowing in one place</p>
+        </div>
+    </header>
+
+    <main>
+
+        <!-- Statistics -->
+        <section class="stats" id="stats">
+            <div class="stat-card">
+                <h3>Total Books</h3>
+                <p id="total-books">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Total Members</h3>
+                <p id="total-members">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Active Loans</h3>
+                <p id="active-loans">0</p>
+            </div>
+        </section>
+
+        <!-- Navigation -->
+        <nav>
+            <button type="button" class="tab active" data-view="books">
+                Books
+            </button>
+
+            <button type="button" class="tab" data-view="members">
+                Members
+            </button>
+
+            <button type="button" class="tab" data-view="loans">
+                Borrow & Return
+            </button>
+        </nav>
+
+        <!-- Books Section -->
+        <section id="books" class="panel">
+
+            <div class="section-head">
+                <h2>Book Collection</h2>
+
+                <input
+                    type="search"
+                    id="search"
+                    placeholder="Search title, author or ISBN"
+                >
+            </div>
+
+            <form id="book-form" class="form-grid">
+
+                <input
+                    type="text"
+                    name="title"
+                    placeholder="Book title"
+                    required
+                >
+
+                <input
+                    type="text"
+                    name="author"
+                    placeholder="Author"
+                    required
+                >
+
+                <input
+                    type="text"
+                    name="isbn"
+                    placeholder="ISBN"
+                >
+
+                <input
+                    type="text"
+                    name="category"
+                    placeholder="Category"
+                >
+
+                <button type="submit">Add Book</button>
+
+            </form>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Author</th>
+                            <th>ISBN</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="book-list">
+                        <tr>
+                            <td colspan="6">Loading books...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- Members Section -->
+        <section id="members" class="panel hidden">
+
+            <h2>Library Members</h2>
+
+            <form id="member-form" class="form-grid">
+
+                <input
+                    type="text"
+                    name="full_name"
+                    placeholder="Full name"
+                    required
+                >
+
+                <input
+                    type="email"
+                    name="email"
+                    placeholder="Email address"
+                    required
+                >
+
+                <input
+                    type="text"
+                    name="phone"
+                    placeholder="Phone number"
+                >
+
+                <button type="submit">Register Member</button>
+
+            </form>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="member-list">
+                        <tr>
+                            <td colspan="3">Loading members...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- Borrow and Return Section -->
+        <section id="loans" class="panel hidden">
+
+            <h2>Borrow a Book</h2>
+
+            <form id="loan-form" class="form-grid">
+
+                <select name="book_id" id="loan-book" required>
+                    <option value="">Select available book</option>
+                </select>
+
+                <select name="member_id" id="loan-member" required>
+                    <option value="">Select member</option>
+                </select>
+
+                <button type="submit">Borrow Book</button>
+
+            </form>
+
+            <h2>Borrowing Records</h2>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Book</th>
+                            <th>Member</th>
+                            <th>Borrowed</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="loan-list">
+                        <tr>
+                            <td colspan="5">Loading borrowing records...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- Notifications -->
+        <p id="notice" role="status" aria-live="polite"></p>
+
+    </main>
+
+    <footer>
+        Library Management System · Docker Full-Stack Assignment
+    </footer>
+
+    <script src="app.js"></script>
+
+</body>
+</html>

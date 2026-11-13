@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: library-system
+  labels:
+    app.kubernetes.io/name: library-backend
+    app.kubernetes.io/part-of: library-management-system
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: library-backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
