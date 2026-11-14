@@ -1,3 +1,4 @@
+```groovy
 pipeline {
     agent any
 
@@ -32,7 +33,9 @@ pipeline {
                     test -f frontend/index.html
                     test -f k8s/namespace.yaml
                     test -f k8s/configmap.yaml
-                    test -f k8s/secret.yaml
+                    test -f k8s/mysql-deployment.yaml
+                    test -f k8s/backend-deployment.yaml
+                    test -f k8s/frontend-deployment.yaml
                     echo "Project structure is valid."
                 '''
             }
@@ -52,7 +55,8 @@ pipeline {
                         env.FRONTEND_LATEST_IMAGE = "docker.io/${env.DOCKERHUB_USER}/${env.DOCKERHUB_FRONTEND_REPOSITORY}:latest"
                     }
                 }
-                echo "Images will be tagged with build number ${BUILD_NUMBER}."
+
+                echo "Images prepared for build ${BUILD_NUMBER}."
             }
         }
 
@@ -60,7 +64,10 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build --pull -t "$BACKEND_IMAGE" -t "$BACKEND_LATEST_IMAGE" ./backend
+                    docker build --pull \
+                        -t "$BACKEND_IMAGE" \
+                        -t "$BACKEND_LATEST_IMAGE" \
+                        ./backend
                 '''
             }
         }
@@ -69,7 +76,10 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build --pull -t "$FRONTEND_IMAGE" -t "$FRONTEND_LATEST_IMAGE" ./frontend
+                    docker build --pull \
+                        -t "$FRONTEND_IMAGE" \
+                        -t "$FRONTEND_LATEST_IMAGE" \
+                        ./frontend
                 '''
             }
         }
@@ -78,6 +88,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
+
                     if [ -f tests/ci.sh ]; then
                         sh tests/ci.sh
                     else
@@ -97,10 +108,17 @@ pipeline {
                     sh '''
                         set -eu
                         umask 077
+
                         DOCKER_CONFIG="$(mktemp -d)"
                         export DOCKER_CONFIG
+
                         trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-                        printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
+
+                        printf '%s' "$DOCKERHUB_TOKEN" |
+                            docker login \
+                                --username "$DOCKERHUB_USER" \
+                                --password-stdin
+
                         docker push "$BACKEND_IMAGE"
                         docker push "$BACKEND_LATEST_IMAGE"
                         docker push "$FRONTEND_IMAGE"
@@ -113,30 +131,60 @@ pipeline {
         stage('Deploy to Kubernetes') {
             steps {
                 withCredentials([
-                    file(credentialsId: 'minikube-kubeconfig', variable: 'KUBECONFIG'),
-                    string(credentialsId: 'mysql-root-password', variable: 'MYSQL_ROOT_PASSWORD'),
-                    string(credentialsId: 'mysql-app-password', variable: 'MYSQL_APP_PASSWORD')
+                    file(
+                        credentialsId: 'minikube-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    ),
+                    string(
+                        credentialsId: 'mysql-root-password',
+                        variable: 'MYSQL_ROOT_PASSWORD'
+                    ),
+                    string(
+                        credentialsId: 'mysql-app-password',
+                        variable: 'MYSQL_APP_PASSWORD'
+                    )
                 ]) {
                     sh '''
                         set -eu
+
                         kubectl config current-context
                         kubectl cluster-info
 
                         kubectl apply -f k8s/namespace.yaml
                         kubectl apply -f k8s/configmap.yaml
-                        MYSQL_ROOT_PASSWORD_B64="$(printf '%s' "$MYSQL_ROOT_PASSWORD" | base64 | tr -d '\\n')"
-                        MYSQL_APP_PASSWORD_B64="$(printf '%s' "$MYSQL_APP_PASSWORD" | base64 | tr -d '\\n')"
-                        export MYSQL_ROOT_PASSWORD_B64 MYSQL_APP_PASSWORD_B64
-                        envsubst '${MYSQL_ROOT_PASSWORD_B64} ${MYSQL_APP_PASSWORD_B64}' < k8s/secret.yaml | kubectl apply -f -
+
+                        # Create the database Secret from Jenkins credentials.
+                        umask 077
+                        SECRET_ENV_FILE="$(mktemp)"
+                        trap 'rm -f "$SECRET_ENV_FILE"' EXIT
+
+                        printf 'MYSQL_ROOT_PASSWORD=%s\\nMYSQL_PASSWORD=%s\\n' \
+                            "$MYSQL_ROOT_PASSWORD" \
+                            "$MYSQL_APP_PASSWORD" > "$SECRET_ENV_FILE"
+
+                        kubectl create secret generic library-db-credentials \
+                            --namespace "$K8S_NAMESPACE" \
+                            --from-env-file="$SECRET_ENV_FILE" \
+                            --dry-run=client -o yaml | kubectl apply -f -
+
                         kubectl apply -f k8s/mysql-pvc.yaml
                         kubectl apply -f k8s/mysql-service.yaml
                         kubectl apply -f k8s/mysql-deployment.yaml
 
-                        kubectl rollout status deployment/mysql --namespace "$K8S_NAMESPACE" --timeout=240s
+                        kubectl rollout status deployment/mysql \
+                            --namespace "$K8S_NAMESPACE" \
+                            --timeout=240s
 
-                        envsubst '${BACKEND_IMAGE}' < k8s/backend-deployment.yaml | kubectl apply -f -
+                        envsubst '${BACKEND_IMAGE}' \
+                            < k8s/backend-deployment.yaml |
+                            kubectl apply -f -
+
                         kubectl apply -f k8s/backend-service.yaml
-                        envsubst '${FRONTEND_IMAGE}' < k8s/frontend-deployment.yaml | kubectl apply -f -
+
+                        envsubst '${FRONTEND_IMAGE}' \
+                            < k8s/frontend-deployment.yaml |
+                            kubectl apply -f -
+
                         kubectl apply -f k8s/frontend-service.yaml
                     '''
                 }
@@ -145,16 +193,33 @@ pipeline {
 
         stage('Verify Kubernetes deployment') {
             steps {
-                withCredentials([file(credentialsId: 'minikube-kubeconfig', variable: 'KUBECONFIG')]) {
+                withCredentials([
+                    file(
+                        credentialsId: 'minikube-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
                     sh '''
                         set -eu
-                        kubectl rollout status deployment/mysql --namespace "$K8S_NAMESPACE" --timeout=240s
-                        kubectl rollout status deployment/library-backend --namespace "$K8S_NAMESPACE" --timeout=240s
-                        kubectl rollout status deployment/library-frontend --namespace "$K8S_NAMESPACE" --timeout=240s
-                        kubectl get deployments,pods,services,pvc --namespace "$K8S_NAMESPACE"
+
+                        kubectl rollout status deployment/mysql \
+                            --namespace "$K8S_NAMESPACE" \
+                            --timeout=240s
+
+                        kubectl rollout status deployment/library-backend \
+                            --namespace "$K8S_NAMESPACE" \
+                            --timeout=240s
+
+                        kubectl rollout status deployment/library-frontend \
+                            --namespace "$K8S_NAMESPACE" \
+                            --timeout=240s
+
+                        kubectl get deployments,pods,services,pvc \
+                            --namespace "$K8S_NAMESPACE"
                     '''
                 }
             }
         }
     }
 }
+```
