@@ -64,7 +64,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build --pull \
+                    DOCKER_BUILDKIT=0 docker build --pull \
                         -t "$BACKEND_IMAGE" \
                         -t "$BACKEND_LATEST_IMAGE" \
                         ./backend
@@ -76,7 +76,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build --pull \
+                    DOCKER_BUILDKIT=0 docker build --pull \
                         -t "$FRONTEND_IMAGE" \
                         -t "$FRONTEND_LATEST_IMAGE" \
                         ./frontend
