@@ -7,10 +7,11 @@ metadata:
     app.kubernetes.io/name: library-frontend
     app.kubernetes.io/part-of: library-management-system
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app.kubernetes.io/name: library-frontend
   ports:
     - name: http
       port: 80
       targetPort: http
+      nodePort: 30080

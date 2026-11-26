@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -11,6 +10,8 @@ pipeline {
         DOCKERHUB_BACKEND_REPOSITORY = 'library-management-backend'
         DOCKERHUB_FRONTEND_REPOSITORY = 'library-management-frontend'
         K8S_NAMESPACE = 'library-system'
+        // Name of the frontend Service in k8s/frontend-service.yaml
+        FRONTEND_SERVICE_NAME = 'frontend'
     }
 
     stages {
@@ -219,6 +220,60 @@ pipeline {
                     '''
                 }
             }
+        }
+
+        stage('Publish application link') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'minikube-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    script {
+                        def values = sh(
+                            script: '''
+                                set -eu
+
+                                node_ip=$(kubectl get nodes \
+                                    -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+
+                                node_port=$(kubectl get service "$FRONTEND_SERVICE_NAME" \
+                                    --namespace "$K8S_NAMESPACE" \
+                                    -o jsonpath='{.spec.ports[0].nodePort}')
+
+                                printf '%s %s' "$node_ip" "$node_port"
+                            ''',
+                            returnStdout: true
+                        ).trim().tokenize()
+
+                        if (values.size() != 2) {
+                            error("Could not read the node IP and NodePort. Make sure Service '${env.FRONTEND_SERVICE_NAME}' in k8s/frontend-service.yaml is type NodePort.")
+                        }
+
+                        env.FRONTEND_URL = "http://${values[0]}:${values[1]}"
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            script {
+                if (env.FRONTEND_URL?.trim()) {
+                    echo "=============================================="
+                    echo "Deployment SUCCESS - Build #${env.BUILD_NUMBER}"
+                    echo "Open your application here: ${env.FRONTEND_URL}"
+                    echo "=============================================="
+                    currentBuild.description = "<a href=\"${env.FRONTEND_URL}\">${env.FRONTEND_URL}</a>"
+                } else {
+                    echo "Build succeeded, but no application link was generated."
+                }
+            }
+        }
+        failure {
+            echo 'Build or deployment failed. No application link published; check the failed stage and pod logs.'
         }
     }
 }
